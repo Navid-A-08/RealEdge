@@ -272,3 +272,23 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 @media (max-width:980px){.sec,.foot-grid,.res-pair{grid-template-columns:minmax(0,1fr);gap:40px}.sec-side{position:static}.method{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.wrap{padding:0 16px}.orbit{display:none}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.needle{transition:none}.ospark .draw{animation:none;stroke-dashoffset:0}}
+
+/* Phones only (below 760px). Nothing here applies on desktop. */
+@media (max-width:759px){
+  .orbit-stack{padding:96px 0 72px;border-top:1px solid var(--line)}
+  .orbit-stack .orbit-title{font-size:clamp(32px,9vw,40px);margin:0}
+  .orbit-stack .orbit-cap{margin:14px 0 0;font-size:15px}
+  .ostack{display:grid;gap:12px;margin-top:28px}
+  .ostack .ocard{position:relative;left:auto;top:auto;width:auto;height:156px;will-change:auto}
+  .trap-chart{height:360px}
+  .scale{grid-template-columns:auto 1fr auto}
+  .scale span:nth-child(2){text-align:center}
+  input[type=range]{height:36px}
+  input[type=range]::-webkit-slider-thumb{width:22px;height:22px;margin-top:-9.5px}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px}
+  .navwrap{padding:0 10px}
+  .nav-gh,.theme-btn{width:38px;height:42px}
+  .hero-actions{flex-wrap:wrap;justify-content:center;gap:10px}
+  .hero-actions>*{white-space:nowrap}
+  .num{padding:6px 0 4px}
+}

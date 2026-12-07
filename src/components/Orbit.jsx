@@ -4,6 +4,7 @@ import ElectricLogo from './reactbits/ElectricLogo.jsx';
 import { W, H, fitRing, cardFrame, centreFrame, logoFade, DRIFT_FADE, clamp01, ease } from '../lib/orbit-geometry.js';
 import { DEMO, STEPS, STEP_RESULTS, MAX_N, NOISE, TRAP, chanceAtKurt } from '../lib/demo.js';
 import { verdictOf, pct, fmt } from '../lib/verdict.js';
+import Reveal from './Reveal.jsx';
 
 // A pinned, scroll-driven scene in the spirit of animate-ui.com.
 //   entering       the cards spiral out of the logo onto a ring
@@ -320,7 +321,7 @@ function Placed({ frame, children, className = 'ocard', inputs }) {
   );
 }
 
-export default function Orbit({ theme, colors, logo }) {
+function OrbitScene({ theme, colors, logo }) {
   const reduce = useReducedMotion();
   const section = useRef(null);
   const stageRef = useRef(null);
@@ -403,4 +404,52 @@ export default function Orbit({ theme, colors, logo }) {
       </div>
     </section>
   );
+}
+
+// Phones get a stacked version of the same live demo. The ring and the 3 by 3 grid
+// need about 950px of width, so below 760px the cards sit in one column instead,
+// in the grid's reading order, with the chance card first. The numbers keep counting.
+const NARROW = '(max-width: 759px)';
+const STACK = ['backtest', 'tries', 'lucky', 'trap', 'bar', 'tails', 'years', 'verdict'];
+
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
+function OrbitStack() {
+  const reduce = useReducedMotion();
+  const ref = useRef(null);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setActive(e.isIntersecting), { threshold: 0.02 });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  useDemoRunner(active, reduce);
+  return (
+    <section ref={ref} id="demo" className="orbit-stack" aria-labelledby="orbit-h">
+      <div className="wrap">
+        <h2 id="orbit-h" className="h2 orbit-title">Every backtest, questioned</h2>
+        <p className="orbit-cap">Live demo: one backtest with a Sharpe ratio of 1.80, checked again as the number of strategies tried climbs from 1 to 200.</p>
+        <p className="sr">With 1 strategy tried the chance this edge is real is {pct(STEP_RESULTS[0].chance)}. With 100 tried it falls to {pct(STEP_RESULTS[6].chance)}, and with 200 to {pct(STEP_RESULTS[7].chance)}.</p>
+        <div className="ostack" aria-hidden="true">
+          <Reveal className="ocard centre"><ChanceLive /></Reveal>
+          {STACK.map(id => (
+            <Reveal key={id} className="ocard"><Body id={id} reduce={reduce} /></Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function Orbit(props) {
+  return useNarrow() ? <OrbitStack /> : <OrbitScene {...props} />;
 }

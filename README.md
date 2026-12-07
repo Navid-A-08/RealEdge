@@ -58,4 +58,8 @@ Every push to `main` rebuilds the live site through GitHub Actions.
 
 Interface components from [React Bits](https://reactbits.dev) and charts from [EvilCharts](https://github.com/legions-developer/evilcharts), both adapted. Details and licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Licence
+
+My code is under the [MIT licence](LICENSE). The React Bits components, the EvilCharts code and the font keep their own licences, listed in the same file.
+
 RealEdge is a teaching tool, not investment advice.

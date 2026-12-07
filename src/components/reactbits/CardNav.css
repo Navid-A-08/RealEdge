@@ -379,3 +379,17 @@
   justify-self: end;
   grid-column: 3;
 }
+
+/* RealEdge patch: in the narrow (phone) layout, keep the extra controls inside the bar,
+   right-aligned next to the menu button, instead of wrapping onto a second row */
+.card-nav[data-narrow] .card-nav__end {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  gap: 6px;
+  margin-right: 4px;
+}
+
+.card-nav[data-narrow] .card-nav__link {
+  padding: 8px 0;
+}

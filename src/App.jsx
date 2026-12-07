@@ -119,6 +119,15 @@ export default function App() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  // On the narrowest phones the menu button shows only its icon, to make room in the bar.
+  const [tiny, setTiny] = useState(() => window.matchMedia('(max-width: 379px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 379px)');
+    const on = () => setTiny(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+
   // Which section is in the middle of the screen, for the menu highlight.
   const [current, setCurrent] = useState(null);
   useEffect(() => {
@@ -160,6 +169,7 @@ export default function App() {
           logoAlt="RealEdge home"
           logoHref="#top"
           items={navItems}
+          menuLabel={!tiny}
           cta={{ label: 'Check a backtest', href: '#calculator' }}
           actions={(
             <>
