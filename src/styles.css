@@ -43,10 +43,15 @@ a:hover{text-decoration-color:var(--text)}
 .brand{display:inline-flex;align-items:center;gap:2px;height:100%;font-size:19px;font-weight:600;letter-spacing:-.02em;color:var(--text)}
 .brand-mark{position:relative;display:block;width:46px;height:40px}
 .brand-mark>.electric-logo{-webkit-mask-image:radial-gradient(ellipse closest-side,#000 80%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 80%,transparent 100%)}
-.theme-toggle{display:flex;gap:2px;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--text) 6%,transparent)}
-.theme-toggle button{display:grid;place-items:center;width:36px;height:42px;border:0;border-radius:9px;background:none;color:var(--text);opacity:.55;cursor:pointer;transition:opacity .2s ease,background-color .2s ease}
-.theme-toggle button:hover{opacity:.9}
-.theme-toggle button[aria-pressed="true"]{background:var(--surface-2);opacity:1}
+.nav-gh{display:grid;place-items:center;width:42px;height:48px;border-radius:12px;color:var(--text);opacity:.75;background:color-mix(in srgb,var(--text) 6%,transparent);transition:opacity .2s ease,background-color .2s ease}
+.nav-gh:hover{opacity:1;background:var(--surface-2)}
+.nav-gh:focus-visible{outline:2px solid var(--skill);outline-offset:2px}
+.theme-btn{position:relative;display:grid;place-items:center;width:42px;height:48px;padding:0;border:0;border-radius:12px;cursor:pointer;color:var(--text);opacity:.75;background:color-mix(in srgb,var(--text) 6%,transparent);transition:opacity .2s ease,background-color .2s ease}
+.theme-btn:hover{opacity:1;background:var(--surface-2)}
+.theme-btn:focus-visible{outline:2px solid var(--skill);outline-offset:2px}
+.theme-btn .ti{grid-area:1/1;display:grid;transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .3s ease}
+.theme-btn[data-theme="dark"] .sun,.theme-btn[data-theme="light"] .moon{opacity:0;transform:rotate(-90deg) scale(.5)}
+.theme-btn[data-theme="dark"] .moon,.theme-btn[data-theme="light"] .sun{opacity:1;transform:none}
 
 /* Hero */
 .hero{position:relative;height:100vh;min-height:700px;overflow:hidden}

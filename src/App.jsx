@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import CardNav from './components/reactbits/CardNav.jsx';
 import ElectricLogo from './components/reactbits/ElectricLogo.jsx';
 import GhostFibers from './components/reactbits/GhostFibers.jsx';
+
 import FluidGlass from './components/reactbits/FluidGlass.jsx';
 import SpecularButton from './components/reactbits/SpecularButton.jsx';
 import Orbit from './components/Orbit.jsx';
@@ -11,7 +12,7 @@ import Reveal from './components/Reveal.jsx';
 import Section from './components/Section.jsx';
 import HeroExample from './components/HeroExample.jsx';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Moon02Icon, Sun03Icon } from '@hugeicons/core-free-icons';
+import { GithubIcon, Moon02Icon, Sun03Icon } from '@hugeicons/core-free-icons';
 import logoSvg from './assets/logo.svg?raw';
 
 // Inline the logo so it loads anywhere, including a file opened from disk.
@@ -62,11 +63,11 @@ const NAV_ITEMS = [
     sections: ['method', 'reference'],
     links: [
       { label: 'How it works', href: '#method' },
-      { label: 'Reference', href: '#reference' },
-      { label: 'GitHub', href: 'https://github.com/Navid-A-08/RealEdge' }
+      { label: 'Reference', href: '#reference' }
     ]
   }
 ];
+const REPO = 'https://github.com/Navid-A-08/RealEdge';
 const SECTION_IDS = NAV_ITEMS.flatMap(item => item.sections);
 const ACTIVE_BG = {
   dark: 'linear-gradient(180deg, #26324A 0%, #1D2639 100%)',
@@ -161,13 +162,18 @@ export default function App() {
           items={navItems}
           cta={{ label: 'Check a backtest', href: '#calculator' }}
           actions={(
-            <div className="theme-toggle" role="group" aria-label="Colour theme">
-              {[['dark', Moon02Icon, 'Dark'], ['light', Sun03Icon, 'Light']].map(([t, icon, label]) => (
-                <button key={t} type="button" aria-pressed={theme === t} aria-label={`${label} theme`} title={`${label} theme`} onClick={() => setTheme(t)}>
-                  <HugeiconsIcon icon={icon} size={17} strokeWidth={1.8} />
-                </button>
-              ))}
-            </div>
+            <>
+            <a className="nav-gh" href={REPO} aria-label="RealEdge on GitHub" title="RealEdge on GitHub">
+              <HugeiconsIcon icon={GithubIcon} size={19} strokeWidth={1.8} />
+            </a>
+            <button type="button" className="theme-btn" data-theme={theme}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+              <span className="ti moon" aria-hidden="true"><HugeiconsIcon icon={Moon02Icon} size={19} strokeWidth={1.8} /></span>
+              <span className="ti sun" aria-hidden="true"><HugeiconsIcon icon={Sun03Icon} size={19} strokeWidth={1.8} /></span>
+            </button>
+            </>
           )}
           theme={theme}
           openOn="click"
@@ -294,7 +300,7 @@ export default function App() {
               <div key={item.label}>
                 <p className="foot-h">{item.label}</p>
                 <ul>
-                  {item.links.map(link => <li key={link.label}><a href={link.href}>{link.label}</a></li>)}
+                  {(item.label === 'Method' ? [...item.links, { label: 'GitHub', href: REPO }] : item.links).map(link => <li key={link.label}><a href={link.href}>{link.label}</a></li>)}
                 </ul>
               </div>
             ))}
