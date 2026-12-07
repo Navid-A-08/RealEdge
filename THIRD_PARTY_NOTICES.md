@@ -1,0 +1,6 @@
+# Third-party notices
+
+- **React Bits** components ElectricLogo, GhostFibers, CardNav, FluidGlass and SpecularButton (`src/components/reactbits/`), by David Haz, from https://reactbits.dev. Licensed under the MIT + Commons Clause licence. CardNav is patched to accept an `actions` slot beside its call-to-action button. FluidGlass is patched with a `layering` option, so the lens can rest behind its text and come in front of it under the cursor, and a `roll` option for a steady one-way roll instead of tipping with movement.
+- **EvilCharts** ECharts area chart and its helpers (`src/registry/`), from https://github.com/legions-developer/evilcharts. MIT licence, see `src/registry/LICENSE-evilcharts.txt`. Changed here: axis labels 10px to 13px, the colored-border dot 6px to 14px, optional reference lines and shaded ranges on an area (`markLine`, `markArea`), an `interval` option for the x-axis labels, and tooltip values that use the y-axis formatter.
+- **Schibsted Grotesk** font (`src/assets/fonts/`), licensed under the SIL Open Font License 1.1.
+- **React** (MIT), **Apache ECharts** (Apache 2.0), **Motion** (MIT), **Tailwind CSS** (MIT), **OGL** (Unlicense), **Hugeicons** React and free icons (MIT).
