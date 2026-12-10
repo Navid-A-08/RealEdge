@@ -67,9 +67,9 @@ a:hover{text-decoration-color:var(--text)}
 /* Orbit: pinned, scroll-driven scene with a live demo inside the cards */
 .orbit{position:relative}
 .orbit-stage{position:sticky;top:0;height:100vh;min-height:780px;overflow:hidden;perspective:1800px}
-.orbit-head{position:absolute;left:0;right:0;top:100px;z-index:20;text-align:center;padding:0 24px;pointer-events:none}
+.orbit-head{position:absolute;left:0;right:0;top:88px;z-index:20;text-align:center;padding:0 24px;pointer-events:none}
 .orbit-head .titles{display:grid}
-.orbit-title{grid-area:1/1;margin:0 auto;font-size:clamp(38px,4.4vw,60px)}
+.orbit-title{grid-area:1/1;margin:0 auto;font-size:clamp(36px,3.8vw,52px)}
 .orbit-cap{margin:12px auto 0;max-width:84ch;font-size:15px;line-height:1.5;color:var(--text-2)}
 .orbit-plane{position:absolute;inset:0;transform-style:preserve-3d}
 .orbit-core{position:absolute;display:grid;place-items:center}

@@ -212,10 +212,13 @@ vec4 frosted(vec2 w, vec2 gx, vec2 gy) {
 
 vec3 studio(vec3 d) {
   vec2 a = vec2(atan(d.x, d.z), d.y);
-  float key = smoothstep(0.42, 0.22, abs(a.x + 0.62)) * smoothstep(0.3, 0.12, abs(a.y - 0.5));
+  // RealEdge patch: the key light was a bright rectangular softbox (18x), which showed in
+  // the lens as a blurred white patch. It is now a small, faint round glint.
+  vec2 k = vec2((a.x + 0.62) / 0.26, (a.y - 0.5) / 0.2);
+  float key = exp(-2.0 * dot(k, k));
   float strip = smoothstep(0.12, 0.05, abs(a.x - 0.95)) * smoothstep(0.8, 0.35, abs(a.y - 0.05));
   float dome = smoothstep(0.0, 1.0, d.z) * 0.04;
-  return vec3(18.0) * key + vec3(8.0) * strip + vec3(dome);
+  return vec3(0.45) * key + vec3(8.0) * strip + vec3(dome);
 }
 
 vec4 light(vec3 d, float weight) {

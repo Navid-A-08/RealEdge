@@ -10,7 +10,7 @@ export const W = 300; // card size in the grid
 export const H = 156;
 export const GAP = 16;
 export const TITLE_BOTTOM = 208; // the stage reserves the space above this for the titles
-const MARGIN = 2; // smallest clear space allowed between two orbiting cards: close, never overlapping
+const MARGIN = 6; // smallest clear space allowed between two orbiting cards
 
 const TAU = Math.PI * 2;
 export const clamp01 = v => Math.min(1, Math.max(0, v));

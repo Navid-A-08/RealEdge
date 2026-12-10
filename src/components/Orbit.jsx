@@ -19,7 +19,7 @@ import Reveal from './Reveal.jsx';
 const ORDER = ['backtest', 'tries', 'lucky', 'bar', 'verdict', 'years', 'tails', 'trap']; // clockwise from top left
 const DRIFT_SPEED = (Math.PI * 2) / 45; // one idle turn every 45 seconds
 const HOLD = 2300;
-const TITLE_GAP = 40; // clear space between the caption and the ring
+const TITLE_GAP = 28; // clear space between the caption and the ring
 const MOVE = 850;
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -396,7 +396,7 @@ function OrbitScene() {
 
   return (
     <section ref={section} id="demo" className="orbit" data-active={active && !reduce ? '' : undefined}
-      aria-labelledby="orbit-h" style={{ height: reduce ? 'auto' : '240vh' }}>
+      aria-labelledby="orbit-h" style={{ height: reduce ? 'auto' : '200vh' }}>
       <div ref={stageRef} className="orbit-stage" style={reduce ? { position: 'relative' } : undefined}>
         <div className="orbit-head" ref={headRef}>
           <div className="titles">
