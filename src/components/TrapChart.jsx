@@ -4,6 +4,9 @@ import { EChartsAreaChart } from '@/registry/charts/echarts-area-chart';
 import { simulateSelection } from '../lib/simulate.js';
 import Reveal from './Reveal.jsx';
 
+// Phones and tablets have no hover, so the footnote tells them to tap instead.
+const TOUCH = typeof window !== 'undefined' && window.matchMedia?.('(hover: none)').matches;
+
 const CONFIG = {
   backtest: { label: 'Backtest', colors: { light: ['#2F5BEA'], dark: ['#7C9BFF'] } },
   live: { label: 'Live', colors: { light: ['#E8A33D'], dark: ['#F2B95B'] } }
@@ -138,7 +141,7 @@ export default function TrapChart({ theme = 'dark' }) {
         </div>
         </div>
       </Reveal>
-      <p className="footnote">Simulated: 100 strategies made of pure noise, each with 1% daily volatility. The one with the best backtest was picked and left to trade. Its backtest Sharpe ratio matches what theory expects from the best of 100 lucky tries (about 1.79). The chart shows the total return since the start of the backtest; the −3.5% is the live year alone. Hover to read any week.</p>
+      <p className="footnote">Simulated: 100 strategies made of pure noise, each with 1% daily volatility. The one with the best backtest was picked and left to trade. Its backtest Sharpe ratio matches what theory expects from the best of 100 lucky tries (about 1.79). The chart shows the total return since the start of the backtest; the −3.5% is the live year alone. {TOUCH ? 'Tap the chart to read any week.' : 'Hover to read any week.'}</p>
     </div>
   );
 }

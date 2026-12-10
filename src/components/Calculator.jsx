@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { evaluate } from '../lib/realedge-math.js';
 import { SKILL, UNSURE, verdictOf, pct, fmt } from '../lib/verdict.js';
@@ -110,6 +110,29 @@ export default function Calculator() {
   const n = shown ? shown.trials.toLocaleString('en') : '';
   const normal = inputs.skew === 0 && inputs.kurt === 3;
 
+  // On a phone the result sits below the inputs, out of sight while you change them. A small
+  // bar docks at the bottom of the screen with the chance and the verdict while the calculator
+  // is in view and the result is still further down. It is hidden by CSS on wider screens.
+  const secRef = useRef(null);
+  const resRef = useRef(null);
+  const [dock, setDock] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const sec = secRef.current?.getBoundingClientRect();
+      const res = resRef.current?.getBoundingClientRect();
+      if (!sec || !res) return setDock(false);
+      const vh = window.innerHeight;
+      setDock(sec.top < vh && sec.bottom > 0 && res.top > vh - 80);
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
+    check();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
+  }, [shown != null]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const rows = shown ? [
     { k: shown.trials === 1 ? 'Luck bar' : `Luck bar, best of ${n} lucky tries`, val: fmt(shown.luckyBestAnnual, 2), hint: shown.trials === 1 ? 'nothing to pick from' : 'Sharpe ratio, no edge' },
     { k: "Years of data you'd need", val: shown.trials === 1 ? '–' : Number.isFinite(shown.minYears) ? fmt(shown.minYears, 1) : 'Never', hint: `you have ${fmt(inputs.years, 1)}` },
@@ -123,7 +146,7 @@ export default function Calculator() {
     .map(t => ({ t, p: run(t).probReal })) : [];
 
   return (
-    <section className="section calc-sec" id="calculator" aria-labelledby="calculator-h">
+    <section className="section calc-sec" id="calculator" aria-labelledby="calculator-h" ref={secRef}>
       <div className="wrap">
         <Reveal className="calc-head">
           <h2 className="h2 sec-title" id="calculator-h">Test your own</h2>
@@ -172,7 +195,7 @@ export default function Calculator() {
             {r.error && <p className="err">{r.error} The result below is from your last valid inputs.</p>}
             {shown && (
               <>
-                <div className="res-block">
+                <div className="res-block" ref={resRef}>
                   <p className="k">Chance this edge is real</p>
                   <p className="pctbig">{pct(shownP)}</p>
                   <div className="gauge" aria-hidden="true"><div className="needle" style={{ left: `${Math.min(1, Math.max(0, shown.probReal)) * 100}%` }} /></div>
@@ -217,6 +240,19 @@ export default function Calculator() {
           </div>
         </Reveal>
       </div>
+
+      {shown && (
+        <button type="button" className="calc-dock" data-show={dock ? '' : undefined} tabIndex={dock ? 0 : -1} aria-hidden={!dock}
+          style={{ '--vtext': `var(${v.text})`, '--vdot': `var(${v.dot})` }}
+          onClick={() => resRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })}>
+          <span className="cd-main">
+            <span className="cd-k">Chance it’s real</span>
+            <b className="cd-p">{pct(shownP)}</b>
+          </span>
+          <span className="cd-v"><span className="verdict-dot" aria-hidden="true" />{v.label}</span>
+          <span className="cd-go">See why</span>
+        </button>
+      )}
     </section>
   );
 }
