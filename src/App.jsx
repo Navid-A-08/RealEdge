@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import CardNav from './components/reactbits/CardNav.jsx';
-import ElectricLogo from './components/reactbits/ElectricLogo.jsx';
 import GhostFibers from './components/reactbits/GhostFibers.jsx';
 
 import FluidGlass from './components/reactbits/FluidGlass.jsx';
@@ -10,7 +9,7 @@ import TrapChart, { trapStats, pctText } from './components/TrapChart.jsx';
 import Calculator from './components/Calculator.jsx';
 import Reveal from './components/Reveal.jsx';
 import Section from './components/Section.jsx';
-import HeroExample from './components/HeroExample.jsx';
+import { evaluate } from './lib/realedge-math.js';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { GithubIcon, Moon02Icon, Sun03Icon } from '@hugeicons/core-free-icons';
 import logoSvg from './assets/logo.svg?raw';
@@ -51,10 +50,10 @@ const NAV_ITEMS = [
   {
     label: 'Test your own',
     description: 'Check your backtest against luck in seconds.',
-    sections: ['calculator', 'whatif'],
+    sections: ['calculator'],
+    primary: true, // the main action: always filled in the button blue
     links: [
-      { label: 'Calculator', href: '#calculator' },
-      { label: 'What if you tried more', href: '#whatif' }
+      { label: 'Calculator', href: '#calculator' }
     ]
   },
   {
@@ -73,13 +72,37 @@ const ACTIVE_BG = {
   dark: 'linear-gradient(180deg, #26324A 0%, #1D2639 100%)',
   light: 'linear-gradient(180deg, #E4EAFC 0%, #D9E1FA 100%)'
 };
+// The calculator's card, in the same blue as the "Check a backtest" button.
+const PRIMARY_BG = {
+  dark: 'linear-gradient(180deg, #4868E0 0%, #3D5FD9 100%)',
+  light: 'linear-gradient(180deg, #3A64EE 0%, #2F5BEA 100%)'
+};
 
 const TRAP = trapStats();
 
+// One backtest worked through the method: Sharpe 1.80 over two years of daily returns, best of 100.
+const EX = { sr: 1.8, years: 2, tries: 100 };
+const EX_RUN = evaluate({ sharpeAnnual: EX.sr, years: EX.years, periodsPerYear: 252, trials: EX.tries, skew: 0, kurt: 3 });
+const pct = p => `${Math.round(p * 100)}%`;
+
 const METHOD = [
-  { h: 'Count the tries', p: 'Testing many ideas inflates the best one. Try enough strategies with no edge, and one of them will look great by chance alone.' },
-  { h: 'Set the luck bar', p: 'From your number of tries and the length of your data, RealEdge works out the best Sharpe ratio you would expect if none of them had any edge.' },
-  { h: 'Compare yours', p: 'It works out how likely your Sharpe ratio is to beat that bar for real, allowing for skewed or fat-tailed returns. This is the deflated Sharpe ratio.' }
+  {
+    h: 'Count the tries',
+    p: 'Every version you tested counts: discarded ideas, parameter tweaks and reruns on new dates.',
+    v: String(EX.tries), k: 'tries'
+  },
+  {
+    h: 'Set the luck bar',
+    p: `The best Sharpe ratio ${EX.tries} strategies with no edge would show by chance, over ${EX.years} years of daily data.`,
+    f: <><i className="m-luck">SR<sub>0</sub></i> = √V · [ (1 − γ) Φ<sup>−1</sup>(1 − 1/N) + γ Φ<sup>−1</sup>(1 − 1/Ne) ]</>,
+    v: EX_RUN.luckyBestAnnual.toFixed(2), k: 'luck bar, a year'
+  },
+  {
+    h: 'Compare yours',
+    p: 'How far yours clears the bar, allowing for skewed or fat-tailed returns, is the chance the edge is real.',
+    f: <>DSR = Φ[ (SR − <i className="m-luck">SR<sub>0</sub></i>) √(T − 1) / √(1 − γ<sub>3</sub>SR + ¼(γ<sub>4</sub> − 1)SR<sup>2</sup>) ]</>,
+    v: pct(EX_RUN.probReal), k: 'chance it’s real', gold: true
+  }
 ];
 
 // Headline size: about 90% of the glass component's automatic size, scaled to the window.
@@ -140,9 +163,12 @@ export default function App() {
     window.addEventListener('scroll', onTop, { passive: true });
     return () => { io.disconnect(); window.removeEventListener('scroll', onTop); };
   }, []);
-  const navItems = NAV_ITEMS.map(item => (item.sections.includes(current)
-    ? { ...item, bgColor: ACTIVE_BG[theme], textColor: c.text, description: `You're here. ${item.description}` }
-    : item));
+  const navItems = NAV_ITEMS.map(item => {
+    const here = item.sections.includes(current);
+    const description = here ? `You're here. ${item.description}` : item.description;
+    if (item.primary) return { ...item, bgColor: PRIMARY_BG[theme], textColor: '#FFFFFF', description };
+    return here ? { ...item, bgColor: ACTIVE_BG[theme], textColor: c.text, description } : item;
+  });
 
   useEffect(() => {
     const root = document.documentElement;
@@ -150,13 +176,9 @@ export default function App() {
     root.classList.toggle('dark', theme === 'dark');
   }, [theme]);
 
-  // The nav logo stays still and only crackles while the cursor is on it.
-  const [logoLive, setLogoLive] = useState(false);
   const brand = (
-    <span className="brand" onPointerEnter={() => setLogoLive(true)} onPointerLeave={() => setLogoLive(false)}>
-      <span className="brand-mark">
-        <ElectricLogo src={LOGO} color={c.text} glowColor={c.skill} scale={0.74} strands={3} thickness={1.1} bend={0.5} crackle={1} arcs={logoLive ? 0.6 : 0} flicker={logoLive ? 0.6 : 0} speed={logoLive ? 2 : 0} cursorRadius={40} theme={theme} />
-      </span>
+    <span className="brand">
+      <span className="brand-mark" style={{ '--logo': `url("${LOGO}")` }} aria-hidden="true" />
       RealEdge
     </span>
   );
@@ -225,7 +247,8 @@ export default function App() {
             fontFamily="Schibsted, system-ui, sans-serif"
             fontWeight={700}
             shape="lens"
-            shapes={['lens', 'cube', 'prism']}
+            shapes={['lens']}
+            morphOnClick={false}
             size={240}
             refraction={1}
             dispersion={0.4}
@@ -247,12 +270,11 @@ export default function App() {
             </SpecularButton>
             <a className="btn-ghost" href="#trap">See the trap</a>
           </div>
-          <HeroExample />
         </div>
       </header>
 
       <main>
-        <Orbit theme={theme} colors={c} logo={LOGO} />
+        <Orbit />
 
         <Section id="trap" title="The trap"
           lede="A hundred strategies with no edge at all. The one with the best backtest was picked and traded for a year."
@@ -265,31 +287,54 @@ export default function App() {
 
         <Calculator />
 
-        <Section id="method" title="Method" lede="How the chance is worked out, in three steps, and the one assumption behind it."
+        <Section id="method" className="method-sec" title="Method" lede="The deflated Sharpe ratio of Bailey and López de Prado, worked through on one backtest."
           side={(
-            <Reveal className="assume" delay={0.14}>
-              <h3>One assumption to know about</h3>
-              <p>Your tries are treated as independent, with Sharpe ratios that differ only by chance. Near-copies of each other count as fewer, so if yours were very similar, enter a smaller number.</p>
-            </Reveal>
-          )}>
-          <ol className="method">
-            {METHOD.map((m, i) => (
-              <Reveal as="li" key={m.h} delay={i * 0.08}>
-                <span className="method-n" aria-hidden="true">{i + 1}</span>
-                <h3>{m.h}</h3>
-                <p>{m.p}</p>
+            <>
+              <Reveal className="assume" delay={0.14}>
+                <h3>If your tries were alike</h3>
+                <p>Tries count as independent. If yours were near-copies of each other, enter a smaller number.</p>
               </Reveal>
-            ))}
-          </ol>
-          <Reveal className="refs-block" id="reference">
-            <h3>Reference</h3>
-            <ul className="refs">
-              <li>Bailey, D. H. and López de Prado, M. (2014). <a href="https://doi.org/10.3905/jpm.2014.40.5.094">The deflated Sharpe ratio: correcting for selection bias, backtest overfitting and non-normality</a>. Journal of Portfolio Management.</li>
-              <li>Bailey, D. H., Borwein, J., López de Prado, M. and Zhu, Q. J. (2014). <a href="https://doi.org/10.1090/noti1105">Pseudo-mathematics and financial charlatanism</a>. Notices of the AMS. The source of the minimum backtest length.</li>
-              <li>Working papers on false strategies in finance, all open access: {PAPERS.map((p, i) => (
-                <span key={p.href}><a href={p.href}>{p.label}</a>{i < PAPERS.length - 1 ? ', ' : '.'}</span>
-              ))}</li>
-            </ul>
+              <Reveal className="refs-block" id="reference" delay={0.2}>
+                <h3>Reference</h3>
+                <ul className="refs">
+                  <li>
+                    <a href="https://doi.org/10.3905/jpm.2014.40.5.094">The deflated Sharpe ratio</a>
+                    <p>Bailey and López de Prado, 2014. The method above.</p>
+                  </li>
+                  <li>
+                    <a href="https://doi.org/10.1090/noti1105">Pseudo-mathematics and financial charlatanism</a>
+                    <p>Bailey, Borwein, López de Prado and Zhu, 2014. Minimum backtest length.</p>
+                  </li>
+                  <li>
+                    <span className="refs-multi">{PAPERS.map(p => <a key={p.href} href={p.href}>{p.label}</a>)}</span>
+                    <p>Working papers, open access.</p>
+                  </li>
+                </ul>
+              </Reveal>
+            </>
+          )}>
+          <Reveal className="proc">
+            <p className="proc-head">
+              <span>Worked example</span>
+              <span>Sharpe ratio {EX.sr.toFixed(2)}, {EX.years} years of daily returns, best of {EX.tries}</span>
+            </p>
+            <ol className="proc-list">
+              {METHOD.map((m, i) => (
+                <li key={m.h}>
+                  <span className="proc-n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                  <div className="proc-body">
+                    <h3>{m.h}</h3>
+                    <p>{m.p}</p>
+                  </div>
+                  <p className="proc-v">
+                    <b className={m.gold ? 'gold' : undefined}>{m.v}</b>
+                    <small>{m.k}</small>
+                  </p>
+                  {m.f && <p className="proc-f">{m.f}</p>}
+                </li>
+              ))}
+            </ol>
+            <p className="proc-key">V: spread of Sharpe ratios across tries, 1/T with no edge. T: number of returns. γ ≈ 0.577. γ<sub>3</sub>, γ<sub>4</sub>: skewness and kurtosis. Φ: normal distribution.</p>
           </Reveal>
         </Section>
       </main>

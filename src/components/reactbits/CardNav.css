@@ -293,6 +293,15 @@
   opacity: 0.7;
 }
 
+/* The main action's card: white on the button blue, so its text needs more strength to read. */
+.card-nav__card[data-primary] .card-nav__description {
+  opacity: 0.9;
+}
+
+.card-nav__card[data-primary] .card-nav__link {
+  opacity: 1;
+}
+
 .card-nav__links {
   display: flex;
   flex-direction: column;

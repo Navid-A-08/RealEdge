@@ -1,25 +1,25 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { motion, useAnimationFrame, useMotionValue, useScroll, useSpring, useTime, useTransform, useReducedMotion } from 'motion/react';
-import ElectricLogo from './reactbits/ElectricLogo.jsx';
 import { W, H, fitRing, cardFrame, centreFrame, logoFade, DRIFT_FADE, clamp01, ease } from '../lib/orbit-geometry.js';
 import { DEMO, STEPS, STEP_RESULTS, MAX_N, NOISE, TRAP, chanceAtKurt } from '../lib/demo.js';
 import { verdictOf, pct, fmt } from '../lib/verdict.js';
 import Reveal from './Reveal.jsx';
 
 // A pinned, scroll-driven scene in the spirit of animate-ui.com.
-//   entering       the cards spiral out of the logo onto a ring
-//   0.00 to 0.58   the ring turns with the scroll, and drifts on its own when you stop
-//   0.58 to 0.68   the ring turns on to a whole turn, removing the drift
-//   0.68 to 0.94   the cards gather into a small grid, then the grid grows to full size,
-//                  and the chance card takes the logo's place in the middle
+//   entering       the cards spiral out of the centre onto a ring, around the live answer
+//   0.00 to 0.72   the ring turns with the scroll, and keeps turning on its own when you stop;
+//                  the scroll part eases on to a whole turn and the idle turn slows to a stop
+//   0.72 to 0.96   the cards gather into a small grid, then the grid grows to full size,
+//                  and the chance card takes the live answer's place in the middle
 // Every position comes from lib/orbit-geometry.js, which is tested to keep the cards apart.
 //
 // Inside the cards runs a live demo: one backtest (Sharpe 1.80, two years, daily) checked
 // with the real formula as the number of strategies tried climbs from 1 to 200.
 
 const ORDER = ['backtest', 'tries', 'lucky', 'bar', 'verdict', 'years', 'tails', 'trap']; // clockwise from top left
-const DRIFT_SPEED = (Math.PI * 2) / 55; // one idle turn every 55 seconds
+const DRIFT_SPEED = (Math.PI * 2) / 45; // one idle turn every 45 seconds
 const HOLD = 2300;
+const TITLE_GAP = 40; // clear space between the caption and the ring
 const MOVE = 850;
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -27,7 +27,7 @@ const signed = x => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}`;
 
 // The demo's numbers live in a small store outside React. Only the card contents
 // subscribe to it, so a changing number redraws its card and nothing else
-// (not the 3D logo, not the positioned cards).
+// (not the positioned cards).
 function valuesAt(k, t) {
   const prev = STEP_RESULTS[(k - 1 + STEPS.length) % STEPS.length];
   const cur = STEP_RESULTS[k];
@@ -163,7 +163,7 @@ function Lucky({ d }) {
   const x = sx;
   return (
     <>
-      <div className="ot"><span>Best Sharpe from luck alone</span><span className="ov">{fmt(d.lucky, 2)}</span></div>
+      <div className="ot"><span>Luck’s best Sharpe</span><span className="ov">{fmt(d.lucky, 2)}</span></div>
       <svg className="ostrip" viewBox="0 0 260 40" aria-hidden="true">
         <line x1="0" x2="260" y1="34" y2="34" stroke="var(--line)" />
         <NoiseDots n={d.n} />
@@ -183,7 +183,7 @@ function Bar({ d }) {
   const width = Math.abs(gap);
   return (
     <>
-      <div className="ot"><span>Yours against the luck bar</span><span className="ov">{signed(gap)}</span></div>
+      <div className="ot"><span>Against the luck bar</span><span className="ov">{signed(gap)}</span></div>
       <div className="obar" aria-hidden="true">
         <span className="gapfill" style={{ left: x(left), width: x(width), background: gap >= 0 ? 'var(--skill)' : 'var(--luck)' }} />
         <span className="mk luck" style={{ left: x(d.lucky), '--tx': d.lucky < 0.45 ? '-8%' : d.lucky > 2.2 ? '-92%' : '-50%' }}><b>Luck bar</b></span>
@@ -274,7 +274,7 @@ function Chance({ d }) {
   return (
     <div className="ochance" style={{ '--vtext': `var(${v.text})`, '--vdot': `var(${v.dot})` }}>
       <div>
-        <p className="ot"><span>Chance the edge is real</span></p>
+        <p className="ot"><span>Chance it’s real</span></p>
         <p className="obig">{pct(d.chance)}</p>
         <p className="os">After {d.target === 1 ? '1 try' : `${d.target} tries`}</p>
       </div>
@@ -303,6 +303,19 @@ const Body = memo(function Body({ id, reduce }) {
 });
 const ChanceLive = memo(function ChanceLive() { return <Chance d={useDemoValue()} />; });
 
+// In the middle of the ring, before the chance card takes its place: the demo's live answer.
+const CoreLive = memo(function CoreLive() {
+  const d = useDemoValue();
+  const v = verdictOf(d.chance);
+  return (
+    <div className="ocore" style={{ '--vtext': `var(${v.text})` }}>
+      <p className="ocore-k">Chance the edge is real</p>
+      <p className="ocore-v">{pct(d.chance)}</p>
+      <p className="ocore-s">{v.label}, as the best of {d.target === 1 ? '1 try' : `${d.target} tries`}</p>
+    </div>
+  );
+});
+
 /* ---------- placement ---------- */
 
 function Placed({ frame, children, className = 'ocard', inputs }) {
@@ -321,12 +334,13 @@ function Placed({ frame, children, className = 'ocard', inputs }) {
   );
 }
 
-function OrbitScene({ theme, colors, logo }) {
+function OrbitScene() {
   const reduce = useReducedMotion();
   const section = useRef(null);
   const stageRef = useRef(null);
-  const [size, setSize] = useState({ w: 1440, h: 900 });
-  const ring = useMemo(() => fitRing(size.w, size.h), [size.w, size.h]);
+  const headRef = useRef(null);
+  const [size, setSize] = useState({ w: 1440, h: 900, top: 256 });
+  const ring = useMemo(() => fitRing(size.w, size.h, size.top), [size.w, size.h, size.top]);
   const { scrollYProgress } = useScroll({ target: section, offset: ['start start', 'end end'] });
   const { scrollYProgress: entering } = useScroll({ target: section, offset: ['start 0.75', 'start start'] });
   const smooth = { stiffness: 90, damping: 24, mass: 0.6, restDelta: 0.0005 };
@@ -337,8 +351,13 @@ function OrbitScene({ theme, colors, logo }) {
 
   useEffect(() => {
     const el = stageRef.current;
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    // The ring starts a fixed distance below wherever the titles end.
+    const ro = new ResizeObserver(() => {
+      const head = headRef.current;
+      setSize({ w: el.clientWidth, h: el.clientHeight, top: Math.round(head.offsetTop + head.offsetHeight + TITLE_GAP) });
+    });
     ro.observe(el);
+    ro.observe(headRef.current);
     const io = new IntersectionObserver(([entry]) => setActive(entry.isIntersecting), { threshold: 0.05 });
     io.observe(section.current);
     return () => { ro.disconnect(); io.disconnect(); };
@@ -366,7 +385,8 @@ function OrbitScene({ theme, colors, logo }) {
   const coreScale = useTransform([p, enter], ([v, e]) => (reduce ? 0 : (0.4 + 0.6 * ease(clamp01(e))) * (1 - 0.6 * logoFade(v))));
   const coreOpacity = useTransform(p, v => (reduce ? 0 : 1 - ease(clamp01(logoFade(v) / 0.7))));
   const coreY = useTransform(p, v => (ring.cy + (ring.gy - ring.cy) * logoFade(v)));
-  const logoBox = Math.round(Math.min(280, ring.ry * 1.2));
+  const coreW = 300;
+  const coreH = 150;
 
   const gridFrame = i => () => {
     const c = [-1, 0, 1, 1, 1, 0, -1, -1][i];
@@ -376,20 +396,20 @@ function OrbitScene({ theme, colors, logo }) {
 
   return (
     <section ref={section} id="demo" className="orbit" data-active={active && !reduce ? '' : undefined}
-      aria-labelledby="orbit-h" style={{ height: reduce ? 'auto' : '360vh' }}>
+      aria-labelledby="orbit-h" style={{ height: reduce ? 'auto' : '240vh' }}>
       <div ref={stageRef} className="orbit-stage" style={reduce ? { position: 'relative' } : undefined}>
-        <div className="orbit-head">
+        <div className="orbit-head" ref={headRef}>
           <div className="titles">
           <motion.h2 id="orbit-h" className="h2 orbit-title" style={{ opacity: titleA }}>Every backtest, questioned</motion.h2>
           <motion.h2 className="h2 orbit-title" aria-hidden="true" style={{ opacity: titleB }}>Same backtest, more tries, less proof</motion.h2>
           </div>
-          <p className="orbit-cap">Live demo: one backtest with a Sharpe ratio of 1.80, checked again as the number of strategies tried climbs from 1 to 200.</p>
+          <p className="orbit-cap">Live demo: one backtest with a Sharpe ratio of 1.80, rechecked as the strategies tried climb from 1 to 200.</p>
         </div>
         <p className="sr">With 1 strategy tried the chance this edge is real is {pct(STEP_RESULTS[0].chance)}. With 100 tried it falls to {pct(STEP_RESULTS[6].chance)}, and with 200 to {pct(STEP_RESULTS[7].chance)}.</p>
         <div className="orbit-plane" aria-hidden="true">
           {!reduce && (
-            <motion.div className="orbit-core" style={{ width: logoBox, height: logoBox, left: ring.cx - logoBox / 2, top: -logoBox / 2, y: coreY, scale: coreScale, opacity: coreOpacity }}>
-              <ElectricLogo src={logo} color={colors.text} glowColor={colors.skill} scale={0.62} strands={3} thickness={1.4} bend={0.5} crackle={1.2} arcs={0.4} speed={1} cursorRadius={90} theme={theme} />
+            <motion.div className="orbit-core" style={{ width: coreW, height: coreH, left: ring.cx - coreW / 2, top: -coreH / 2, y: coreY, scale: coreScale, opacity: coreOpacity }}>
+              <CoreLive />
             </motion.div>
           )}
           {ORDER.map((id, i) => (
@@ -437,7 +457,7 @@ function OrbitStack() {
     <section ref={ref} id="demo" className="orbit-stack" aria-labelledby="orbit-h">
       <div className="wrap">
         <h2 id="orbit-h" className="h2 orbit-title">Every backtest, questioned</h2>
-        <p className="orbit-cap">Live demo: one backtest with a Sharpe ratio of 1.80, checked again as the number of strategies tried climbs from 1 to 200.</p>
+        <p className="orbit-cap">Live demo: one backtest with a Sharpe ratio of 1.80, rechecked as the strategies tried climb from 1 to 200.</p>
         <p className="sr">With 1 strategy tried the chance this edge is real is {pct(STEP_RESULTS[0].chance)}. With 100 tried it falls to {pct(STEP_RESULTS[6].chance)}, and with 200 to {pct(STEP_RESULTS[7].chance)}.</p>
         <div className="ostack" aria-hidden="true">
           <Reveal className="ocard centre"><ChanceLive /></Reveal>

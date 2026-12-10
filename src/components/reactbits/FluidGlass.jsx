@@ -739,8 +739,11 @@ const FluidGlass = ({
       vy: 0,
       spin: 0,
       ripple: 0,
-      dirX: 1,
-      dirY: 0,
+      // RealEdge patch: the stretch axis, kept as a doubled angle (cos 2θ, sin 2θ) so that
+      // moving back along the same line leaves it unchanged. Its length (0 to 1) says how
+      // settled the axis is, and scales the stretch.
+      axisX: 1,
+      axisY: 0,
       anchorX: 0,
       anchorY: 0
     };
@@ -1085,8 +1088,13 @@ const FluidGlass = ({
 
       const speed = Math.hypot(body.vx, body.vy);
       if (speed > 1) {
-        body.dirX = body.vx / speed;
-        body.dirY = body.vy / speed;
+        // Ease the axis towards the direction of travel instead of snapping to it. A turn
+        // passes the doubled angle through the middle, which shrinks the stretch while the
+        // axis swings, so the lens never flips. Slow movement turns the axis slowly, so the
+        // near-zero velocity at a change of direction can't swing it about.
+        const follow = 1 - Math.exp(-dt * 16 * Math.min(1, speed / 400));
+        body.axisX += ((body.vx * body.vx - body.vy * body.vy) / (speed * speed) - body.axisX) * follow;
+        body.axisY += ((2 * body.vx * body.vy) / (speed * speed) - body.axisY) * follow;
       }
       const stretchTarget = 1 + clamp(speed / 1800, 0, 0.55) * s.wobble * (reduced ? 0 : 1);
       busy = step('stretch', stretchTarget, 13, 0.32, dt) || busy;
@@ -1112,18 +1120,29 @@ const FluidGlass = ({
           busy = true;
         }
         if (s.layering) {
-          // In front only while the cursor is over the headline; the zone to leave is
-          // larger than the zone to enter, so the lens can't flicker at the edges.
+          // RealEdge patch: in front while the glass itself touches the headline, judged from
+          // where the lens is rather than where the cursor is. The lens trails the cursor, so
+          // judging by the cursor swapped layers while the glass still sat on the letters,
+          // and the text popped over it on every turn across the headline's edge. Now it only
+          // goes behind once it has cleared the text. The zone to leave is larger than the
+          // zone to enter, so it can't flicker at the edges.
           const box = textState.box;
           let front = false;
           if (box && pointer.inside && s.interaction === 'follow') {
-            const pad = layer.front ? 44 : 14;
-            front = pointer.x > box.left - pad && pointer.x < box.right + pad && pointer.y > box.top - pad && pointer.y < box.bottom + pad;
+            const nearX = clamp(body.x, box.left, box.right);
+            const nearY = clamp(body.y, box.top, box.bottom);
+            const gap = Math.hypot(body.x - nearX, body.y - nearY);
+            // Heading for the text, it comes forward early, about 80 ms of travel ahead,
+            // so the fade is done before the glass reaches the letters.
+            const approach = gap > 0 ? Math.max(0, -((body.x - nearX) * body.vx + (body.y - nearY) * body.vy) / gap) : 0;
+            const lead = 12 + approach * 0.08 + (layer.front ? 28 : 0);
+            front = gap < size * Math.max(0.001, spring.scale) + lead;
           }
           layer.front = front;
           const goal = front ? 0 : 1;
           if (Math.abs(layer.t - goal) > 0.002) {
-            layer.t += (goal - layer.t) * (reduced ? 1 : 1 - Math.exp(-dt / 0.09));
+            // Quick to come forward, slow to step back (by then the glass is clear of the text).
+            layer.t += (goal - layer.t) * (reduced ? 1 : 1 - Math.exp(-dt / (front ? 0.05 : 0.16)));
             busy = true;
           } else layer.t = goal;
         }
@@ -1174,10 +1193,12 @@ const FluidGlass = ({
       // A small fixed tilt carried round the view axis: the glass rolls one way only.
       if (s.roll) orientation = multiply(quaternion(0, 0, -(body.roll || 0)), multiply(quaternion(0.24, 0, 0), orientation));
       const r = toMatrix(orientation);
-      const sx = Math.max(0.2, spring.stretch);
+      const axisSettled = Math.min(1, Math.hypot(body.axisX, body.axisY));
+      const sx = Math.max(0.2, 1 + (spring.stretch - 1) * axisSettled);
       const q = 1 / Math.sqrt(sx);
-      const ux = body.dirX;
-      const uy = -body.dirY;
+      const half = Math.atan2(body.axisY, body.axisX) / 2;
+      const ux = Math.cos(half);
+      const uy = -Math.sin(half);
       const inv = [
         1 / q + (1 / sx - 1 / q) * ux * ux,
         (1 / sx - 1 / q) * ux * uy,

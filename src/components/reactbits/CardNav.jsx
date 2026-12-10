@@ -481,6 +481,7 @@ const CardNav = ({
                 }}
                 className={CARD}
                 data-tinted={item.bgColor ? '' : undefined}
+                data-primary={item.primary ? '' : undefined}
                 style={item.bgColor ? { background: item.bgColor, color: item.textColor } : undefined}
               >
                 <div className={CARD_HEAD}>

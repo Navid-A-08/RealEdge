@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { evaluate } from '../lib/realedge-math.js';
 import { SKILL, UNSURE, verdictOf, pct, fmt } from '../lib/verdict.js';
-import ChanceChart from './ChanceChart.jsx';
 import Reveal from './Reveal.jsx';
-import Section from './Section.jsx';
 import { useTween } from '../lib/useTween.js';
 
 const F = {
@@ -37,7 +35,7 @@ function Field({ f, value, onChange, help }) {
     <div className="field">
       <div className="fieldtop">
         <label htmlFor={id}>{f.label}</label>
-        <span>
+        <span className="numbox">
           <input className="num" id={id} type="number" step={f.int ? 1 : f.step} min={f.min} max={f.max} value={text}
             aria-describedby={help ? `${id}-help` : undefined}
             onFocus={() => setEditing(true)}
@@ -112,12 +110,6 @@ export default function Calculator() {
   const n = shown ? shown.trials.toLocaleString('en') : '';
   const normal = inputs.skew === 0 && inputs.kurt === 3;
 
-  // What if you had tried more or fewer strategies? Follows your number until moved.
-  const [whatIf, setWhatIf] = useState(null);
-  const wn = whatIf ?? inputs.n;
-  const wr = run(wn);
-  const wv = wr.error ? null : verdictOf(wr.probReal);
-
   const rows = shown ? [
     { k: shown.trials === 1 ? 'Luck bar' : `Luck bar, best of ${n} lucky tries`, val: fmt(shown.luckyBestAnnual, 2), hint: shown.trials === 1 ? 'nothing to pick from' : 'Sharpe ratio, no edge' },
     { k: "Years of data you'd need", val: shown.trials === 1 ? '–' : Number.isFinite(shown.minYears) ? fmt(shown.minYears, 1) : 'Never', hint: `you have ${fmt(inputs.years, 1)}` },
@@ -125,122 +117,106 @@ export default function Calculator() {
     { k: 'If this were your only try', val: pct(shown.probRealSingle), hint: 'chance it is real' }
   ] : [];
 
-  const side = (
-    <div className="steps">
-      <Reveal className="step" margin="0px">
-        <h3 className="step-h"><span aria-hidden="true">1</span>Your backtest</h3>
-        <Field f={F.sr} value={inputs.sr} onChange={set('sr')} />
-        <Field f={F.years} value={inputs.years} onChange={set('years')} />
-        <div className="field">
-          <div className="fieldtop"><span className="lbl" id="fq-l">Trades on</span></div>
-          <div className="seg" role="group" aria-labelledby="fq-l">
-            {FREQ.map(([ppy, label]) => (
-              <button key={ppy} type="button" aria-pressed={inputs.ppy === ppy} onClick={() => set('ppy')(ppy)}>{label}</button>
-            ))}
-          </div>
-        </div>
-        <p className="private">Runs entirely in your browser. Nothing you enter is sent anywhere.</p>
-      </Reveal>
-      <Reveal className="step" margin="0px" delay={0.06}>
-        <h3 className="step-h"><span aria-hidden="true">2</span>How many strategies you tried</h3>
-        <Field f={F.n} value={inputs.n} onChange={v => { set('n')(v); setWhatIf(null); }}
-          help="Count every version you tested, this one included. Near-copies of each other count as fewer." />
-      </Reveal>
-      <Reveal className="step" margin="0px" delay={0.12}>
-        <details className="optional">
-          <summary>
-            <h3 className="step-h"><span aria-hidden="true">3</span>Shape of returns</h3>
-            <span className="opt-state">{normal ? 'Optional. Normal returns assumed' : `Skewness ${fmt(inputs.skew, 1)}, kurtosis ${fmt(inputs.kurt, 1)}`}</span>
-          </summary>
-          <Field f={F.skew} value={inputs.skew} onChange={set('skew')} />
-          <Field f={F.kurt} value={inputs.kurt} onChange={set('kurt')} />
-          <p className="help">Skewed or fat-tailed returns make a Sharpe ratio less reliable. 0 and 3 mean normal returns. {!normal && <button type="button" className="linkbtn" onClick={() => setInputs(p => ({ ...p, skew: 0, kurt: 3 }))}>Reset to normal</button>}</p>
-        </details>
-      </Reveal>
-    </div>
-  );
+  // The same backtest as the best of ten times fewer and ten times more tries.
+  const others = shown ? [Math.max(1, Math.round(shown.trials / 10)), shown.trials * 10]
+    .filter((t, i, a) => t !== shown.trials && a.indexOf(t) === i)
+    .map(t => ({ t, p: run(t).probReal })) : [];
 
   return (
-    <>
-    <Section id="calculator" className="calc-sec" title="Test your own"
-      lede="Enter your backtest, and be honest about how many strategies you tried. That number matters most."
-      side={side}>
-      <Reveal as="div" delay={0.1} className={`result${r.error ? ' stale' : ''}`} aria-live="polite" style={{ '--vtext': `var(${v.text})` }}>
-        {r.error && <p className="err">{r.error} The result below is from your last valid inputs.</p>}
-        {shown && (
-          <>
-            <div className="res-block">
-              <p className="k">Chance this edge is real</p>
-              <p className="pctbig">{pct(shownP)}</p>
-              <div className="gauge" aria-hidden="true"><div className="needle" style={{ left: `${Math.min(1, Math.max(0, shown.probReal)) * 100}%` }} /></div>
-              <div className="scale" aria-hidden="true"><span>Likely luck</span><span>Can't tell</span><span>Likely skill</span></div>
-              <div className="verdict-row" style={{ '--vdot': `var(${v.dot})` }}>
-                <span className="verdict-dot" aria-hidden="true" />
-                <motion.span key={v.label} className="verdict"
-                  initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-                  {v.label}
-                </motion.span>
-              </div>
-              <p className="explain">{explain(inputs, shown)}</p>
-            </div>
-
-            <div className="res-block res-pair">
-              <div>
-                <h3 className="res-h">Why: yours against the luck bar</h3>
-                <p className="res-p">The luck bar is the best Sharpe ratio you'd expect from {shown.trials === 1 ? 'a single try' : `${n} tries`} with no edge. The further yours clears it, the more likely the edge is real.</p>
-                <WhyLine sr={inputs.sr} lucky={shown.luckyBestAnnual} trials={n} />
-              </div>
-              <div>
-                <h3 className="res-h">Key numbers</h3>
-                <ul className="readout">
-                  {rows.map(row => (
-                    <li key={row.k}>
-                      <span className="rk">{row.k}{row.hint && <small>{row.hint}</small>}</span>
-                      <span className="val">{row.val}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </>
-        )}
-      </Reveal>
-
-    </Section>
-
-    {shown && (
-      <Section id="whatif" className="sub-sec" title="What if you had tried more, or fewer?"
-        lede="Same backtest, a different number of tries. The more you try, the less a good backtest proves."
-        side={(
-          <Reveal className="wi-side" delay={0.14}>
-            <div className="wi-control">
-              <label htmlFor="wi-n">Strategies tried</label>
-              <input id="wi-n" type="range" min="0" max="4" step="0.01" value={Math.log10(wn)}
-                style={{ '--fill': `${(Math.log10(wn) / 4) * 100}%` }}
-                onChange={e => setWhatIf(Math.max(1, Math.round(10 ** +e.target.value)))} />
-              <div className="ticks" aria-hidden="true"><span>1</span><span>10</span><span>100</span><span>1,000</span><span>10,000</span></div>
-            </div>
-            <div className="wi-out" style={{ '--vtext': wv ? `var(${wv.text})` : 'var(--text)' }}>
-              <span className="wi-n">With {wn.toLocaleString('en')} {wn === 1 ? 'try' : 'tries'}</span>
-              <span className="wi-p">{wr.error ? '–' : pct(wr.probReal)}</span>
-              <span className="wi-v">{wv?.label}</span>
-            </div>
-            <button type="button" className="backbtn" disabled={whatIf === null || whatIf === inputs.n} onClick={() => setWhatIf(null)}>
-              Back to your number ({inputs.n.toLocaleString('en')})
-            </button>
-            <ul className="legend">
-              <li><span className="key line" style={{ '--c': 'var(--skill)' }} /><span className="lab">Chance the edge is real</span></li>
-              <li><span className="key dot" style={{ '--c': 'var(--gold)' }} /><span className="lab">Your number of tries</span></li>
-              <li><span className="key ring" style={{ '--c': 'var(--text)' }} /><span className="lab">The what-if number</span></li>
-              <li><span className="key dash" style={{ '--c': 'var(--text-2)' }} /><span className="lab">60% and 90%, where the verdict changes</span></li>
-            </ul>
-          </Reveal>
-        )}>
-        <Reveal delay={0.1}>
-          <ChanceChart inputs={inputs} result={shown} whatIf={whatIf === null || whatIf === inputs.n ? null : whatIf} />
+    <section className="section calc-sec" id="calculator" aria-labelledby="calculator-h">
+      <div className="wrap">
+        <Reveal className="calc-head">
+          <h2 className="h2 sec-title" id="calculator-h">Test your own</h2>
+          <p className="sec-lede">Enter your backtest, and be honest about how many strategies you tried. That number matters most.</p>
         </Reveal>
-      </Section>
-    )}
-    </>
+
+        <Reveal className="calc" delay={0.08} margin="0px">
+          <div className="calc-bar">
+            <span>Deflated Sharpe ratio</span>
+            <span>Runs in your browser. Nothing you enter is sent anywhere.</span>
+          </div>
+
+          <div className="calc-in">
+            <fieldset className="grp">
+              <legend>Your backtest</legend>
+              <Field f={F.sr} value={inputs.sr} onChange={set('sr')} />
+              <Field f={F.years} value={inputs.years} onChange={set('years')} />
+              <div className="field">
+                <div className="fieldtop"><span className="lbl" id="fq-l">Trades on</span></div>
+                <div className="seg" role="group" aria-labelledby="fq-l">
+                  {FREQ.map(([ppy, label]) => (
+                    <button key={ppy} type="button" aria-pressed={inputs.ppy === ppy} onClick={() => set('ppy')(ppy)}>{label}</button>
+                  ))}
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset className="grp">
+              <legend>Your search</legend>
+              <Field f={F.n} value={inputs.n} onChange={set('n')}
+                help="Count every version you tested, this one included. Near-copies of each other count as fewer." />
+            </fieldset>
+
+            <details className="grp optional">
+              <summary>
+                <span className="grp-h">Shape of returns</span>
+                <span className="opt-state">{normal ? 'Optional, normal returns assumed' : `Skewness ${fmt(inputs.skew, 1)}, kurtosis ${fmt(inputs.kurt, 1)}`}</span>
+              </summary>
+              <Field f={F.skew} value={inputs.skew} onChange={set('skew')} />
+              <Field f={F.kurt} value={inputs.kurt} onChange={set('kurt')} />
+              <p className="help">Skewed or fat-tailed returns make a Sharpe ratio less reliable. 0 and 3 mean normal returns. {!normal && <button type="button" className="linkbtn" onClick={() => setInputs(p => ({ ...p, skew: 0, kurt: 3 }))}>Reset to normal</button>}</p>
+            </details>
+          </div>
+
+          <div className={`calc-out result${r.error ? ' stale' : ''}`} aria-live="polite" style={{ '--vtext': `var(${v.text})` }}>
+            {r.error && <p className="err">{r.error} The result below is from your last valid inputs.</p>}
+            {shown && (
+              <>
+                <div className="res-block">
+                  <p className="k">Chance this edge is real</p>
+                  <p className="pctbig">{pct(shownP)}</p>
+                  <div className="gauge" aria-hidden="true"><div className="needle" style={{ left: `${Math.min(1, Math.max(0, shown.probReal)) * 100}%` }} /></div>
+                  <div className="scale" aria-hidden="true"><span>Likely luck</span><span>Can't tell</span><span>Likely skill</span></div>
+                  <div className="verdict-row" style={{ '--vdot': `var(${v.dot})` }}>
+                    <span className="verdict-dot" aria-hidden="true" />
+                    <motion.span key={v.label} className="verdict"
+                      initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+                      {v.label}
+                    </motion.span>
+                  </div>
+                  <p className="explain">{explain(inputs, shown)}</p>
+                  {others.length > 0 && (
+                    <p className="others">
+                      {others.map(o => (
+                        <span key={o.t}>As the best of {o.t.toLocaleString('en')} {o.t === 1 ? 'try' : 'tries'} <b>{pct(o.p)}</b></span>
+                      ))}
+                    </p>
+                  )}
+                </div>
+
+                <div className="res-block res-pair">
+                  <div>
+                    <h3 className="res-h">Yours against the luck bar</h3>
+                    <p className="res-p">The best Sharpe ratio you'd expect from {shown.trials === 1 ? 'a single try' : `${n} tries`} with no edge. The further yours clears it, the more likely the edge is real.</p>
+                    <WhyLine sr={inputs.sr} lucky={shown.luckyBestAnnual} trials={n} />
+                  </div>
+                  <div>
+                    <h3 className="res-h">Key numbers</h3>
+                    <ul className="readout">
+                      {rows.map(row => (
+                        <li key={row.k}>
+                          <span className="rk">{row.k}{row.hint && <small>{row.hint}</small>}</span>
+                          <span className="val">{row.val}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </Reveal>
+      </div>
+    </section>
   );
 }

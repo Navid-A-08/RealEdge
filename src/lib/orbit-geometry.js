@@ -1,16 +1,16 @@
 // Geometry for the orbit scene, kept free of React so it can be tested on its own.
 //
-// Eight cards circle the logo, then settle into the eight outer cells of a 3 by 3
-// grid; the ninth card (the chance) grows out of the centre as the logo fades.
-// The cards keep the same clockwise order on the ring and in the grid, and the
-// settle moves them in polar coordinates, so their order never changes and
-// their paths never cross.
+// Eight cards circle the live answer, then settle into the eight outer cells of a 3 by 3
+// grid; the ninth card (the chance) grows out of the centre as the answer fades.
+// Each card settles into the cell nearest to it, so the cards keep their clockwise order
+// on the ring and in the grid, and the settle moves them in polar coordinates, so their
+// order never changes and their paths never cross.
 
 export const W = 300; // card size in the grid
 export const H = 156;
 export const GAP = 16;
 export const TITLE_BOTTOM = 208; // the stage reserves the space above this for the titles
-const MARGIN = 14; // smallest clear space allowed between two orbiting cards
+const MARGIN = 2; // smallest clear space allowed between two orbiting cards: close, never overlapping
 
 const TAU = Math.PI * 2;
 export const clamp01 = v => Math.min(1, Math.max(0, v));
@@ -33,44 +33,61 @@ export const BASE = CELLS.map((_, i) => -0.75 * Math.PI + (i * TAU) / 8);
 const ellipseR = (rx, ry, a) => (rx * ry) / Math.hypot(ry * Math.cos(a), rx * Math.sin(a));
 
 const depthOf = a => (Math.sin(a) + 1) / 2; // 0 at the back (top), 1 at the front (bottom)
-const depthScale = d => mix(0.8, 1, d);
+const depthScale = d => mix(0.88, 1, d); // cards at the back shrink a little, and stay readable
 
-// Largest ring that fits the stage with no two cards touching, at any point of the turn.
-export function fitRing(w, h) {
-  const cy = (TITLE_BOTTOM + h - 28) / 2; // ring centre, below the titles
-  const fits = s => {
-    const rx = w / 2 - (W * s) / 2 - 32;
-    const ry = (h - 28 - TITLE_BOTTOM) / 2 - (H * s) / 2;
-    if (rx < 60 || ry < 40) return null;
-    for (let k = 0; k < 48; k++) {
-      const off = (k / 48) * (TAU / 8);
-      const boxes = BASE.map(b => {
-        const a = b + off;
-        const r = ellipseR(rx, ry, a);
-        const sc = s * depthScale(depthOf(a));
-        return { x: Math.cos(a) * r, y: Math.sin(a) * r, w: W * sc, h: H * sc };
-      });
-      for (let i = 0; i < 8; i++) {
-        for (let j = i + 1; j < 8; j++) {
-          const A = boxes[i];
-          const B = boxes[j];
-          if (Math.abs(A.x - B.x) < (A.w + B.w) / 2 + MARGIN && Math.abs(A.y - B.y) < (A.h + B.h) / 2 + MARGIN) return null;
-        }
+// The cards with no two touching at any point of the turn, for a ring of radii rx and ry
+// and cards at scale s.
+function clear(rx, ry, s, margin) {
+  for (let k = 0; k < 48; k++) {
+    const off = (k / 48) * (TAU / 8);
+    const boxes = BASE.map(b => {
+      const a = b + off;
+      const r = ellipseR(rx, ry, a);
+      const sc = s * depthScale(depthOf(a));
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r, w: W * sc, h: H * sc };
+    });
+    for (let i = 0; i < 8; i++) {
+      for (let j = i + 1; j < 8; j++) {
+        const A = boxes[i];
+        const B = boxes[j];
+        if (Math.abs(A.x - B.x) < (A.w + B.w) / 2 + margin && Math.abs(A.y - B.y) < (A.h + B.h) / 2 + margin) return false;
       }
     }
-    return { rx, ry };
-  };
+  }
+  return true;
+}
+
+const CARD_ROOM = 0.96; // cards a little under the largest size that fits, so the ring can draw in
+const SPREAD = 0.3; // how far from the tightest ring towards the widest
+
+// The ring for a stage of w by h, with the titles ending at top. The cards are sized to
+// fill the height, then the ring is drawn in from the full width towards the tightest
+// ellipse that still keeps the cards apart, so they read as one group.
+export function fitRing(w, h, top = TITLE_BOTTOM) {
+  const cy = (top + h - 28) / 2; // ring centre, below the titles
+  const radii = s => ({ rx: w / 2 - (W * s) / 2 - 32, ry: (h - 28 - top) / 2 - (H * s) / 2 });
+  const fits = s => { const { rx, ry } = radii(s); return rx >= 60 && ry >= 40 && clear(rx, ry, s, MARGIN); };
   let lo = 0.3;
   let hi = 1;
-  let best = fits(lo) && { s: lo, ...fits(lo) };
   for (let it = 0; it < 22; it++) {
     const mid = (lo + hi) / 2;
-    const f = fits(mid);
-    if (f) { best = { s: mid, ...f }; lo = mid; } else hi = mid;
+    if (fits(mid)) lo = mid; else hi = mid;
   }
-  if (!best) best = { s: 0.3, rx: w * 0.3, ry: h * 0.2 };
+  let best;
+  if (!fits(lo)) best = { s: 0.3, rx: w * 0.3, ry: h * 0.2 };
+  else {
+    const s = lo * CARD_ROOM;
+    const { rx: wide, ry } = radii(s);
+    let a = 60;
+    let b = wide;
+    for (let it = 0; it < 22; it++) {
+      const mid = (a + b) / 2;
+      if (clear(mid, ry, s, MARGIN * 1.5)) b = mid; else a = mid;
+    }
+    best = { s, rx: mix(b, wide, SPREAD), ry };
+  }
   const gridH = 3 * H + 2 * GAP;
-  const gy = Math.max(TITLE_BOTTOM + 8 + gridH / 2, Math.min(h / 2 + 40, h - 24 - gridH / 2));
+  const gy = Math.max(top + 8 + gridH / 2, Math.min(h / 2 + 40, h - 24 - gridH / 2));
   return { ...best, cy, gy, cx: w / 2 };
 }
 
@@ -86,16 +103,17 @@ export function glide(t, a = 0.18) {
 const smooth = (lo, hi, v) => { const t = clamp01((v - lo) / (hi - lo)); return t * t * (3 - 2 * t); };
 
 // Scroll milestones.
-export const DRIFT_FADE = [0.18, 0.28]; // the idle drift slows to a stop here
+export const DRIFT_FADE = [0.6, 0.72]; // the idle drift slows to a stop just before the cards gather
 const LAND = [0.28, 0.72]; // the ring lands on a whole turn, turning forward only
 const SETTLE = [0.72, 0.96]; // ring to grid
 const SPEED = (Math.PI * 2) / 0.6; // turn per unit of scroll while the ring spins freely
 
-// How far the ring has turned. It only ever turns forward as you scroll down:
-//   up to the end of the drift   a steady scroll-driven turn plus the idle drift
-//   while landing                 the drift has stopped, so where the ring is is known;
-//                                 it carries on at the same speed and eases to a stop on
-//                                 the next whole turn far enough ahead to never reverse
+// How far the scroll has turned the ring (the idle drift is added in cardFrame).
+// It only ever turns forward as you scroll down:
+//   up to LAND    a steady scroll-driven turn
+//   while landing it carries on at the same speed and eases to a stop on the next
+//                 whole turn far enough ahead to never reverse
+// Pass drift 0 for the scroll alone.
 export function ringTurn(p, drift) {
   const ramp = 0.08;
   const base = q => SPEED * (q < ramp ? (q * q) / (2 * ramp) : q - ramp / 2);
@@ -128,10 +146,20 @@ const phases = p => {
 export function cardFrame(i, p, e, drift, ring) {
   const { gather, grow } = phases(p);
   const appear = ease(clamp01(e));
-  const spin = (1 - appear) * -0.9; // the cards spiral out of the logo
-  const a = BASE[i] + ringTurn(p, drift) + spin + wrapPi(SLOT[i].a - BASE[i]) * gather;
+  const spin = (1 - appear) * -0.9; // the cards spiral out of the centre
+  // How far the ring has turned: the scroll, plus the idle drift that turns it on its own.
+  // Both have stopped by the time the cards gather (see LAND and DRIFT_FADE), so this is
+  // fixed for the whole gather.
+  const turn = ringTurn(p, 0) + drift;
+  // Each card settles into the grid cell nearest to where it is on the ring, so no card
+  // crosses the screen. The cards keep their clockwise order; only the cell the order
+  // starts from changes. The ring turns back at most half a step (22.5°) as they settle.
+  const step = TAU / 8;
+  const k = Math.round(turn / step);
+  const j = (((i + k) % 8) + 8) % 8; // the cell this card settles into
+  const a = BASE[i] + turn + spin + ((k * step - turn) + wrapPi(SLOT[j].a - BASE[j])) * gather;
   const d = depthOf(a);
-  const r = mix(ellipseR(ring.rx, ring.ry, a) * appear, SLOT[i].r * ring.s, gather);
+  const r = mix(ellipseR(ring.rx, ring.ry, a) * appear, SLOT[j].r * ring.s, gather);
   const cy = mix(ring.cy, ring.gy, gather);
   const g = mix(1, 1 / ring.s, grow); // growth about the grid centre
   const x = ring.cx + Math.cos(a) * r * g;
@@ -147,7 +175,7 @@ export function cardFrame(i, p, e, drift, ring) {
   };
 }
 
-// The centre card (the chance) fades in where the logo was, then grows with the grid.
+// The centre card (the chance) fades in where the live answer was, then grows with the grid.
 export function centreFrame(p, ring) {
   const { gather, grow } = phases(p);
   const g = mix(1, 1 / ring.s, grow);
@@ -161,6 +189,6 @@ export function centreFrame(p, ring) {
   };
 }
 
-// How far the logo has faded into the centre card (0 to 1).
+// How far the live answer has faded into the centre card (0 to 1).
 export const logoFade = p => phases(p).gather;
 export const settleOf = p => clamp01((p - 0.68) / 0.26);
